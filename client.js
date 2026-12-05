@@ -1,7 +1,7 @@
 window.__ModuleLoader__.load({
   id: '@local/kuaibaogong',
   factory(require) {
-    const { createElement: h, useState, useEffect } = require('react')
+    const { createElement: h, useState, useEffect, useRef } = require('react')
     const NS = 'kuaibaogong'
     const PANEL_ID = 'kuaibaogong'
     const SERVICE = 'https://kuaibaogong.iepose.cn/'
@@ -11,14 +11,39 @@ window.__ModuleLoader__.load({
     }
     DICT['zh-CN'] = DICT.zh
 
-    function KuaibaogongPanel({ t }) {
-      return h('section', { style: { padding: '32px', color: 'inherit' } },
-        h('h2', null, t('title')),
-        h('p', null, t('login')),
-        h('a', { href: SERVICE, target: '_blank', rel: 'noopener noreferrer', style: {
-          display: 'inline-block', background: '#126b59', color: '#fff',
-          padding: '9px 16px', borderRadius: '7px', textDecoration: 'none'
-        } }, t('open')))
+    function KuaibaogongPanel() {
+      const host = useRef(null)
+      const [error, setError] = useState('')
+      useEffect(() => {
+        const bridge = window.dshDesktop?.browser
+        let closed = false
+        let lease
+        let guest
+        async function mount() {
+          if (!bridge) throw new Error('当前 DSH 客户端未提供内置浏览器，请更新桌面版。')
+          const reservation = await bridge.acquire('@local/kuaibaogong:production')
+          if (closed) return bridge.release(reservation.lease)
+          lease = reservation.lease
+          guest = document.createElement('webview')
+          guest.style.cssText = 'display:flex;width:100%;height:100%'
+          guest.setAttribute('name', lease)
+          guest.setAttribute('partition', reservation.partition)
+          guest.setAttribute('src', 'about:blank#' + lease)
+          guest.addEventListener('dom-ready', () => {
+            guest.loadURL(SERVICE).catch(e => { if (!closed) setError(e.message) })
+          }, { once: true })
+          host.current.append(guest)
+        }
+        mount().catch(e => { if (!closed) setError(e.message) })
+        return () => {
+          closed = true
+          guest?.remove()
+          if (lease) void bridge.release(lease).catch(() => {})
+        }
+      }, [])
+      return h('section', { style: { position: 'relative', height: '100%', width: '100%', flex: 1 } },
+        error && h('p', { role: 'alert' }, error),
+        h('div', { ref: host, style: { position: 'absolute', inset: 0 }, hidden: !!error }))
     }
 
     function KuaibaoMark({ size = 18 }) {
