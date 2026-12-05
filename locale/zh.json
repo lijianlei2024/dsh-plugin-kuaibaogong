@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "快报工",
+    "description": "从 DSH 左侧打开快报工正式工作台，使用车间账号登录后制单、打印和报工。",
+    "detail": "docs/DETAIL.zh.md"
+  }
+}
